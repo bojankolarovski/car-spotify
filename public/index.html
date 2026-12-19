@@ -3,9 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Car Spotify">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/app.css">
 <title>Car Spotify</title>
 </head>
-<body style="background:#0b0d10;color:#f4f5f7;font-family:-apple-system,system-ui,sans-serif">
-<h1>Car Spotify</h1>
+<body>
+<div id="login" hidden></div>
+
+<section id="debug" hidden>
+  <h2>Login check</h2>
+  <div>Logged in: <b id="dbg-logged"></b></div>
+  <div>Token expires: <b id="dbg-exp"></b></div>
+  <div>Running as home-screen app: <b id="dbg-standalone"></b></div>
+  <button class="btn-secondary" id="dbg-me">Call /v1/me</button>
+  <div id="dbg-out"></div>
+  <button class="btn-secondary" id="dbg-logout">Log out</button>
+</section>
+
+<script type="module" src="/js/app.js"></script>
 </body>
 </html>
