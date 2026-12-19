@@ -40,3 +40,30 @@ test('playLiked caches the user id', async () => {
   await playLiked(api, {}, cache);
   assert.equal(api.calls.filter(c => c[0] === 'getMe').length, 1);
 });
+
+import { playOptionsFor, latestOnly } from '../public/js/actions.js';
+
+test('playOptionsFor song plays within its album', () => {
+  assert.deepEqual(playOptionsFor('songs', { uri: 'spotify:track:1', albumUri: 'spotify:album:9' }),
+    { contextUri: 'spotify:album:9', offsetUri: 'spotify:track:1' });
+});
+
+test('playOptionsFor song without album plays the song alone', () => {
+  assert.deepEqual(playOptionsFor('songs', { uri: 'spotify:track:1' }), { uris: ['spotify:track:1'] });
+});
+
+test('playOptionsFor album, playlist, artist play as context', () => {
+  for (const kind of ['albums', 'playlists', 'artists']) {
+    assert.deepEqual(playOptionsFor(kind, { uri: 'spotify:x:1' }), { contextUri: 'spotify:x:1' });
+  }
+});
+
+test('latestOnly drops results of superseded calls', async () => {
+  let resolveFirst;
+  const fn = latestOnly(q => (q === 'a' ? new Promise(r => { resolveFirst = r; }) : Promise.resolve('B')));
+  const first = fn('a');
+  const second = fn('b');
+  resolveFirst('A');
+  assert.deepEqual(await second, { stale: false, value: 'B' });
+  assert.deepEqual(await first, { stale: true, value: 'A' });
+});

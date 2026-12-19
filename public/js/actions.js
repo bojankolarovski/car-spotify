@@ -17,3 +17,21 @@ export async function playLiked(api, { offsetUri, offsetPosition } = {}, cache =
   const uris = (liked?.items || []).map(i => i?.track?.uri).filter(Boolean);
   return api.play({ uris, offsetPosition: offsetPosition || 0 });
 }
+
+// What to send to api.play() for a tapped search result.
+export function playOptionsFor(kind, item) {
+  if (kind === 'songs') {
+    return item.albumUri ? { contextUri: item.albumUri, offsetUri: item.uri } : { uris: [item.uri] };
+  }
+  return { contextUri: item.uri };
+}
+
+// Wrap an async function so callers can tell when a newer call has superseded theirs.
+export function latestOnly(fn) {
+  let seq = 0;
+  return async (...args) => {
+    const mine = ++seq;
+    const value = await fn(...args);
+    return { stale: mine !== seq, value };
+  };
+}
