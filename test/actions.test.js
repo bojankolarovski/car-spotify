@@ -67,3 +67,21 @@ test('latestOnly drops results of superseded calls', async () => {
   assert.deepEqual(await second, { stale: false, value: 'B' });
   assert.deepEqual(await first, { stale: true, value: 'A' });
 });
+
+import { skipTo } from '../public/js/actions.js';
+
+test('skipTo(i) calls next i+1 times in sequence', async () => {
+  const order = [];
+  let inFlight = 0, maxInFlight = 0;
+  const api = { next: async () => { inFlight++; maxInFlight = Math.max(maxInFlight, inFlight); order.push('n'); await new Promise(r => setTimeout(r, 1)); inFlight--; } };
+  await skipTo(api, 2);
+  assert.equal(order.length, 3);
+  assert.equal(maxInFlight, 1);
+});
+
+test('skipTo stops at the first error', async () => {
+  let n = 0;
+  const api = { next: async () => { n++; if (n === 2) throw new Error('boom'); } };
+  await assert.rejects(skipTo(api, 4), /boom/);
+  assert.equal(n, 2);
+});

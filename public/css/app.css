@@ -128,7 +128,8 @@ svg { fill:currentColor; }
 .row.now { outline:3px solid var(--accent); outline-offset:-3px; }
 .row.dev { min-height:94px; }
 .row .chk { color:var(--accent); font-size:30px; margin-right:8px; }
-.row[disabled], .busy .row { opacity:.5; pointer-events:none; }
+.row.now[disabled] { pointer-events:none; }
+.busy .row { opacity:.5; pointer-events:none; }
 .big-msg { font-size:22px; color:var(--muted); line-height:1.4; padding:20px 4px; }
 .stack { display:flex; flex-direction:column; gap:12px; margin-top:8px; }
 .stack .btn-primary, .stack .btn-secondary { display:flex; align-items:center; justify-content:center; }

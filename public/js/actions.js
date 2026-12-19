@@ -35,3 +35,8 @@ export function latestOnly(fn) {
     return { stale: mine !== seq, value };
   };
 }
+
+// Jump to queue item i (0-based) by skipping forward i+1 times, one at a time.
+export async function skipTo(api, i) {
+  for (let k = 0; k <= i; k++) await api.next();
+}
