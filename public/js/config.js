@@ -1,5 +1,5 @@
 // Public Spotify app Client ID (not a secret). Paste yours from the Spotify Developer Dashboard.
-export const CLIENT_ID = 'PASTE_CLIENT_ID';
+export const CLIENT_ID = '1ee268f6184f4001a67d87bbe6d93c79';
 
 export const SCOPES = [
   'user-read-playback-state',
