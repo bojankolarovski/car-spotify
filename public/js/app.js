@@ -1,12 +1,12 @@
 import { CLIENT_ID, SCOPES, REDIRECT_URI } from './config.js';
-import { createAuth, AuthError } from './auth.js';
-import { createApi, NoActiveDeviceError, RateLimitError, NetworkError } from './api.js';
+import { createAuth } from './auth.js';
+import { createApi, RateLimitError, NetworkError } from './api.js';
 import { mapPlayback, progressAt } from './state.js';
+import { errorPolicy, createSyncGuard, POLL_MS } from './sync.js';
 import { showLogin } from './ui/login.js';
 import { toast } from './ui/toast.js';
 import * as nowPlaying from './ui/nowPlaying.js';
 
-const POLL_MS = 1500;
 const DEMO = new URLSearchParams(location.search).has('demo');
 
 const auth = createAuth({
@@ -20,8 +20,8 @@ const loginEl = document.getElementById('login');
 
 let api = null;
 let playback = null;
-let offline = false;
-let pending = 0;          // commands in flight: polls don't overwrite optimistic state
+let status = null;        // null | 'offline' | 'limited' | 'error' (small marker on Now Playing)
+const guard = createSyncGuard();   // keeps stale polls from overwriting optimistic state
 let pollTimer = null;
 let started = false;
 const screens = {};       // name -> { el, view }
@@ -39,23 +39,25 @@ export const ctx = {
   seek,
 };
 
-function handleError(err, fallbackMsg = "Couldn't do that") {
-  if (err instanceof AuthError) return showLogin(loginEl, auth, { message: 'Please log in to Spotify again.' });
-  if (err instanceof NoActiveDeviceError) { toast("Spotify isn't active — pick a device or open Spotify"); return ctx.go('#/devices'); }
-  if (err instanceof RateLimitError) return toast('Spotify says slow down — try again in a moment');
-  if (err instanceof NetworkError) { offline = true; return render(); }
-  console.error(err);
-  toast(fallbackMsg);
+// Errors from something the user tapped: always visible.
+function handleError(err, fallbackMsg) {
+  const p = errorPolicy(err, 'command');
+  if (p.login) return showLogin(loginEl, auth, { message: 'Please log in to Spotify again.' });
+  if (p.status) { status = p.status; render(); }
+  if (p.status === 'error' && !(err instanceof NetworkError || err instanceof RateLimitError)) console.error(err);
+  const msg = p.status === 'error' && fallbackMsg ? fallbackMsg : p.toast;
+  if (msg) toast(msg);
+  if (p.goDevices) ctx.go('#/devices');
 }
 
-// Run a player command, then re-sync shortly after.
+// Run a player command, then re-sync once Spotify has caught up.
 async function command(fn, { onError } = {}) {
-  pending++;
+  guard.commandStarted();
   try { await fn(); }
   catch (err) { onError?.(); handleError(err); }
   finally {
-    pending--;
-    setTimeout(refreshNow, 300);
+    guard.commandFinished();
+    setTimeout(refreshNow, 800);
   }
 }
 
@@ -81,23 +83,28 @@ function seek(ms) {
 async function poll() {
   clearTimeout(pollTimer);
   if (document.visibilityState !== 'visible') return;
+  let next = POLL_MS;
+  const token = guard.pollStarted();
   try {
     const json = await api.getPlayback();
-    if (!pending) playback = mapPlayback(json, Date.now());
-    offline = false;
+    if (guard.canApply(token)) playback = mapPlayback(json, Date.now());
+    status = null;
   } catch (err) {
-    if (err instanceof AuthError) { showLogin(loginEl, auth, { message: 'Please log in to Spotify again.' }); return; }
-    if (err instanceof NetworkError) offline = true;
-    // rate limits and other poll errors: stay quiet, try again next tick
+    const p = errorPolicy(err, 'poll');
+    if (p.login) { showLogin(loginEl, auth, { message: 'Please log in to Spotify again.' }); return; }
+    if (p.toast && p.status !== status) toast(p.toast);   // once per episode, not every tick
+    status = p.status;
+    next = p.nextPollMs;
   }
   render();
-  pollTimer = setTimeout(poll, POLL_MS);
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, next);
 }
 
 function refreshNow() { return poll(); }
 
 function render() {
-  screens.now?.view.render(playback, { offline });
+  screens.now?.view.render(playback, { status });
 }
 
 function frame() {

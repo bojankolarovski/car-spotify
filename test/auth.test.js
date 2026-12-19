@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAuth, AuthError } from '../public/js/auth.js';
+import { NetworkError } from '../public/js/errors.js';
 
 function memStorage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -59,12 +60,12 @@ test('handleRedirect with matching state exchanges code and stores tokens', asyn
   assert.equal(storage.getItem('pkce_state'), null);
 });
 
-test('handleRedirect with state mismatch returns error and stores nothing', async () => {
+test('handleRedirect with state mismatch (stale verifier in another context) returns orphan and stores nothing', async () => {
   const storage = memStorage({ pkce_verifier: 'VER', pkce_state: 'S1' });
   const fetchFn = fakeFetch([]);
   const auth = createAuth({ ...base, storage, fetchFn });
-  const r = await auth.handleRedirect('https://app.test/?code=C&state=EVIL');
-  assert.equal(r.kind, 'error');
+  const r = await auth.handleRedirect('https://app.test/?code=C&state=OTHER');
+  assert.deepEqual(r, { kind: 'orphan', code: 'C' });
   assert.equal(fetchFn.calls.length, 0);
   assert.equal(auth.isLoggedIn(), false);
 });
@@ -124,4 +125,27 @@ test('getAccessToken throws AuthError when refresh responds 400', async () => {
 test('getAccessToken with no tokens throws AuthError', async () => {
   const auth = createAuth({ ...base, storage: memStorage(), fetchFn: fakeFetch([]) });
   await assert.rejects(auth.getAccessToken(), AuthError);
+});
+
+test('refresh that gets a 503 keeps tokens and throws NetworkError', async () => {
+  const storage = memStorage({ tokens: JSON.stringify({ access_token: 'OLD', refresh_token: 'R', expires_at: 0 }) });
+  const auth = createAuth({ ...base, storage, fetchFn: fakeFetch([{ status: 503, json: {} }]) });
+  await assert.rejects(auth.getAccessToken(), NetworkError);
+  assert.ok(auth.isLoggedIn());
+  assert.equal(JSON.parse(storage.getItem('tokens')).refresh_token, 'R');
+});
+
+test('refresh whose fetch throws keeps tokens and throws NetworkError', async () => {
+  const storage = memStorage({ tokens: JSON.stringify({ access_token: 'OLD', refresh_token: 'R', expires_at: 0 }) });
+  const auth = createAuth({ ...base, storage, fetchFn: async () => { throw new TypeError('Load failed'); } });
+  await assert.rejects(auth.getAccessToken(), NetworkError);
+  assert.ok(auth.isLoggedIn());
+});
+
+test('token response without access_token does not store tokens', async () => {
+  const storage = memStorage({ pkce_verifier: 'VER', pkce_state: 'S1' });
+  const auth = createAuth({ ...base, storage, fetchFn: fakeFetch([{ json: { hello: 'portal' } }]) });
+  const r = await auth.handleRedirect('https://app.test/?code=C&state=S1');
+  assert.equal(r.kind, 'error');
+  assert.equal(auth.isLoggedIn(), false);
 });

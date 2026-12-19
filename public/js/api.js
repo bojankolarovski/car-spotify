@@ -1,13 +1,10 @@
-import { AuthError } from './auth.js';
+import { AuthError, NetworkError, NoActiveDeviceError, RateLimitError, ApiError } from './errors.js';
+
+export { NetworkError, NoActiveDeviceError, RateLimitError, ApiError };
 
 const BASE = 'https://api.spotify.com';
-
-export class NoActiveDeviceError extends Error { constructor(m = 'No active device') { super(m); this.name = 'NoActiveDeviceError'; } }
-export class RateLimitError extends Error { constructor(m = 'Rate limited') { super(m); this.name = 'RateLimitError'; } }
-export class NetworkError extends Error { constructor(m = 'Network error') { super(m); this.name = 'NetworkError'; } }
-export class ApiError extends Error {
-  constructor(status, message) { super(message || `Spotify error ${status}`); this.name = 'ApiError'; this.status = status; }
-}
+const MAX_INLINE_WAIT_MS = 5000;   // longer Retry-After: fail fast, let the caller back off
+const QUOTA_BACKOFF_MS = 60_000;
 
 export function createApi({ auth, fetchFn, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   async function send(method, path, { query, body }, token) {
@@ -40,11 +37,12 @@ export function createApi({ auth, fetchFn, sleep = ms => new Promise(r => setTim
 
     if (res.status === 429) {
       const err = (await parse(res))?.error;
-      if (err?.reason === 'QUOTA_EXCEEDED') throw new RateLimitError('Spotify quota exceeded');
-      const secs = Number(res.headers.get('Retry-After')) || 1;
-      await sleep(secs * 1000);
+      if (err?.reason === 'QUOTA_EXCEEDED') throw new RateLimitError('Spotify quota exceeded', { retryAfterMs: QUOTA_BACKOFF_MS, quota: true });
+      const waitMs = (Number(res.headers.get('Retry-After')) || 1) * 1000;
+      if (waitMs > MAX_INLINE_WAIT_MS) throw new RateLimitError('Rate limited', { retryAfterMs: waitMs });
+      await sleep(waitMs);
       res = await send(method, path, opts, token);
-      if (res.status === 429) throw new RateLimitError();
+      if (res.status === 429) throw new RateLimitError('Rate limited', { retryAfterMs: (Number(res.headers.get('Retry-After')) || 5) * 1000 });
     }
 
     const json = res.status === 204 ? null : await parse(res);

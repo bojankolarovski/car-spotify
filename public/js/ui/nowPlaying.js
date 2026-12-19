@@ -115,8 +115,10 @@ export function mount(root, ctx) {
     }).catch(() => { el.upnextText.textContent = '—'; });
   }
 
-  function render(pb, { offline = false } = {}) {
-    el.offline.hidden = !offline;
+  const STATUS_TEXT = { offline: 'Offline', limited: 'Slowed down', error: 'Retrying' };
+  function render(pb, { status = null } = {}) {
+    el.offline.hidden = !status;
+    el.offline.textContent = STATUS_TEXT[status] || '';
     el.song.hidden = !pb;
     el.empty.hidden = !!pb;
     el.deviceLabel.textContent = pb?.deviceName || 'Devices';

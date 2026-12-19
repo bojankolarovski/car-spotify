@@ -158,3 +158,18 @@ test('getPlaylistName() asks only for name', async () => {
   assert.equal(fetchFn.calls[0].url.pathname, '/v1/playlists/P1');
   assert.equal(fetchFn.calls[0].url.searchParams.get('fields'), 'name');
 });
+
+test('429 with Retry-After above 5s throws RateLimitError carrying the wait, without sleeping', async () => {
+  const sleep = noSleep();
+  const fetchFn = script([{ status: 429, headers: { 'Retry-After': '3600' }, json: {} }]);
+  const api = createApi({ auth: fakeAuth(), fetchFn, sleep });
+  await assert.rejects(api.getMe(), e => e instanceof RateLimitError && e.retryAfterMs === 3_600_000);
+  assert.deepEqual(sleep.waits, []);
+  assert.equal(fetchFn.calls.length, 1);
+});
+
+test('QUOTA_EXCEEDED RateLimitError carries a long back-off', async () => {
+  const fetchFn = script([{ status: 429, json: { error: { reason: 'QUOTA_EXCEEDED' } } }]);
+  const api = createApi({ auth: fakeAuth(), fetchFn, sleep: noSleep() });
+  await assert.rejects(api.getMe(), e => e instanceof RateLimitError && e.retryAfterMs >= 60_000 && e.quota === true);
+});

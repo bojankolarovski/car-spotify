@@ -1,15 +1,11 @@
 import { generateVerifier, challengeFromVerifier, randomState } from './pkce.js';
+import { AuthError, NetworkError } from './errors.js';
+
+export { AuthError };
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const REFRESH_MARGIN_MS = 60_000;
-
-export class AuthError extends Error {
-  constructor(message = 'Not logged in') {
-    super(message);
-    this.name = 'AuthError';
-  }
-}
 
 export function createAuth({ storage, fetchFn, clientId, redirectUri, scopes, now = Date.now }) {
   let refreshing = null;
@@ -20,14 +16,23 @@ export function createAuth({ storage, fetchFn, clientId, redirectUri, scopes, no
   const writeTokens = t => storage.setItem('tokens', JSON.stringify(t));
   const clearPkce = () => { storage.removeItem('pkce_verifier'); storage.removeItem('pkce_state'); };
 
+  // 400/401 from Spotify means the grant is really invalid -> AuthError.
+  // Anything else (no connection, 5xx, 429, junk body) is transient -> NetworkError, tokens kept.
   async function tokenRequest(params) {
-    const res = await fetchFn(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: clientId, ...params }).toString(),
-    });
+    let res;
+    try {
+      res = await fetchFn(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: clientId, ...params }).toString(),
+      });
+    } catch (e) {
+      throw new NetworkError(e?.message);
+    }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new AuthError(json.error_description || json.error || `Token request failed (${res.status})`);
+    if (res.status === 400 || res.status === 401) throw new AuthError(json.error_description || json.error || 'Spotify login was rejected');
+    if (!res.ok) throw new NetworkError(`Spotify login service unavailable (${res.status})`);
+    if (!json.access_token || !json.expires_in) throw new NetworkError('Unexpected response from Spotify login');
     return json;
   }
 
@@ -76,9 +81,9 @@ export function createAuth({ storage, fetchFn, clientId, redirectUri, scopes, no
     if (!code) return { kind: 'none' };
     const verifier = storage.getItem('pkce_verifier');
     if (!verifier) return { kind: 'orphan', code };
-    if (p.get('state') !== storage.getItem('pkce_state')) {
-      return { kind: 'error', message: 'Login check failed (state mismatch). Please try again.' };
-    }
+    // A different state means this code was requested from another storage context
+    // (e.g. the home-screen app while this is Safari). Never exchange it here; offer copy/paste.
+    if (p.get('state') !== storage.getItem('pkce_state')) return { kind: 'orphan', code };
     try {
       await exchange(code, verifier);
       return { kind: 'ok' };
