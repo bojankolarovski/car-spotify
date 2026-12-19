@@ -122,13 +122,22 @@ function route_() {
 
 // ---------- wake lock ----------
 let wakeLock = null;
-async function keepAwake() {
+const wakeLog = { supported: 'wakeLock' in navigator, last: 'not requested', requests: 0, releases: 0 };
+async function keepAwake(trigger = 'start') {
+  if (!wakeLog.supported || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+  wakeLog.requests++;
   try {
-    if (document.visibilityState === 'visible' && 'wakeLock' in navigator && !wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    }
-  } catch { /* unsupported or denied: ignore */ }
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLog.last = `held (${trigger})`;
+    wakeLock.addEventListener('release', () => { wakeLog.releases++; wakeLog.last = `released (after ${trigger})`; wakeLock = null; });
+  } catch (e) {
+    wakeLog.last = `failed (${trigger}): ${e.name}`;
+  }
+}
+function wakeReport() {
+  const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.') || '?';
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  return `Keep awake: ${wakeLog.supported ? wakeLog.last : 'not supported'} · iOS ${ios} · ${standalone ? 'home-screen app' : 'browser'} · tries ${wakeLog.requests}, drops ${wakeLog.releases}`;
 }
 
 // ---------- boot ----------
@@ -148,11 +157,13 @@ async function start(apiImpl) {
   }
   addEventListener('hashchange', route_);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { keepAwake(); poll(); }
+    if (document.visibilityState === 'visible') { keepAwake('return'); poll(); }
     else clearTimeout(pollTimer);
   });
   route_();
-  keepAwake();
+  keepAwake('start');
+  // Diagnostic: tap the green NOW PLAYING label to see the keep-awake status.
+  document.querySelector('.eyebrow')?.addEventListener('click', () => toast(wakeReport()));
   requestAnimationFrame(frame);
   poll();
 }
