@@ -134,11 +134,42 @@ async function keepAwake(trigger = 'start') {
     wakeLog.last = `failed (${trigger}): ${e.name}`;
   }
 }
+const iosVersion = (() => { const m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return m ? +m[1] + +m[2] / 100 : 0; })();
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Home-screen apps on iOS before 18.4: wakeLock "succeeds" but does nothing.
+const wakeLockBroken = standalone && iosVersion > 0 && iosVersion < 18.04;
+
+// Backup: a tiny muted live video stream drawn from a canvas. Safari keeps the
+// screen on while a live (MediaStream) video plays, even muted. No audio track,
+// so it never takes over the phone's audio from Spotify.
+let backupVideo = null;
+function needBackup() { return !wakeLog.supported || wakeLockBroken || wakeLog.last.startsWith('failed'); }
+function backupAwake() {
+  if (!needBackup() || document.visibilityState !== 'visible') return;
+  try {
+    if (!backupVideo) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 2, height: 2 });
+      const g = canvas.getContext('2d');
+      let n = 0;
+      const draw = () => { g.fillStyle = n++ % 2 ? '#000' : '#010101'; g.fillRect(0, 0, 2, 2); };
+      draw();
+      setInterval(draw, 1000);
+      backupVideo = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: canvas.captureStream(1) });
+      backupVideo.setAttribute('playsinline', '');
+      backupVideo.setAttribute('muted', '');
+      backupVideo.setAttribute('aria-hidden', 'true');
+      backupVideo.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1';
+      document.body.append(backupVideo);
+    }
+    if (backupVideo.paused) backupVideo.play().then(() => { wakeLog.backup = 'video backup on'; }, (e) => { wakeLog.backup = `video backup failed: ${e.name}`; });
+  } catch (e) { wakeLog.backup = `video backup failed: ${e.name}`; }
+}
 function wakeReport() {
   const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.') || '?';
-  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  return `Keep awake: ${wakeLog.supported ? wakeLog.last : 'not supported'} · iOS ${ios} · ${standalone ? 'home-screen app' : 'browser'} · tries ${wakeLog.requests}, drops ${wakeLog.releases}`;
+  return `Keep awake: ${wakeLog.supported ? wakeLog.last : 'not supported'} · ${wakeLog.backup || 'video backup off'} · iOS ${ios} · ${standalone ? 'home-screen app' : 'browser'} · tries ${wakeLog.requests}, drops ${wakeLog.releases}`;
 }
+// Any tap re-arms keep-awake (iOS may only allow it after a touch).
+function wakeOnTap() { keepAwake('tap').then(backupAwake); }
 
 // ---------- boot ----------
 export function registerScreen(name, module) {
@@ -157,11 +188,12 @@ async function start(apiImpl) {
   }
   addEventListener('hashchange', route_);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { keepAwake('return'); poll(); }
+    if (document.visibilityState === 'visible') { keepAwake('return').then(backupAwake); poll(); }
     else clearTimeout(pollTimer);
   });
   route_();
-  keepAwake('start');
+  keepAwake('start').then(backupAwake);
+  document.addEventListener('pointerdown', wakeOnTap, { capture: true, passive: true });
   // Diagnostic: tap the green NOW PLAYING label to see the keep-awake status.
   document.querySelector('.eyebrow')?.addEventListener('click', () => toast(wakeReport()));
   requestAnimationFrame(frame);
