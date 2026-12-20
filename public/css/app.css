@@ -92,7 +92,7 @@ svg { fill:currentColor; }
   .screen.now { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:1fr auto; column-gap:14px; row-gap:14px; padding-top:calc(var(--sat) + 10px); }
   .np-info, .np-player { background:var(--card); border-radius:24px; min-width:0; box-shadow:inset 0 -2px 0 var(--glow); }
   /* Up next panel sits inside the bottom of the title card (same grid cell, aligned to the end) */
-  .np-info { grid-column:1; grid-row:1; padding:14px 16px 102px 20px; }
+  .np-info { grid-column:1; grid-row:1; padding:14px 16px 84px 20px; }
   .np-player { grid-column:2; grid-row:1; }
   .np-song { position:relative; }
   .np-title { font-size:34px; -webkit-line-clamp:2; }
@@ -112,7 +112,7 @@ svg { fill:currentColor; }
   .upnext small { font-size:12px; color:var(--accent); font-weight:800; margin-bottom:2px; }
   .upnext span { font-size:16px; line-height:1.3; }
   .upnext-text .ln { display:block; overflow:hidden; text-overflow:ellipsis; }
-  .upnext-text .ln + .ln::before { content:none; }
+  .upnext-text .ln + .ln { display:none; }   /* landscape: only the next song */
   /* bottom buttons sit in the clear spots around the two pieces of the phone stand:
      Library | stand | Devices (wide, centered) | stand | Search */
   .nav { grid-column:1 / 3; grid-row:2; grid-template-columns:1fr 116px 1fr 14px 1fr 116px 1fr; gap:0; margin-top:0; }
