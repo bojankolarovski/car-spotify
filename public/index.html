@@ -29,6 +29,10 @@
   <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2zm5 8a4 4 0 100 8 4 4 0 000-8zm0 2a2 2 0 110 4 2 2 0 010-4zm0-7.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></symbol>
   <symbol id="i-computer" viewBox="0 0 24 24"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 18h8v2H8z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15.4 4.6L8 12l7.4 7.4-1.8 1.8L4.4 12l9.2-9.2z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></g></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></g></symbol>
+  <symbol id="i-repeat-one" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/><path d="M11 10.5 12.5 9.5v5" stroke-width="2"/></g></symbol>
+  <symbol id="i-playlist-add" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h12M3 12h8M3 18h8M18 11v8M14 15h8"/></g></symbol>
 </svg>
 
 <div id="login" hidden></div>
@@ -74,6 +78,12 @@
     <a href="#/queue" class="nav-queue"><svg><use href="#i-queue"/></svg><span>Up next</span></a>
     <a href="#/devices"><svg><use href="#i-phone"/></svg><span class="nav-device">Devices</span></a>
   </nav>
+  <aside class="strip" aria-label="Extras">
+    <button class="strip-btn shuffle" aria-label="Shuffle" aria-pressed="false"><svg><use href="#i-shuffle"/></svg></button>
+    <button class="strip-btn repeat" aria-label="Repeat: off"><svg><use href="#i-repeat"/></svg></button>
+    <div class="sep"></div>
+    <button class="strip-btn addto" aria-label="Add to playlist"><svg><use href="#i-playlist-add"/></svg></button>
+  </aside>
 </section>
 
 <!-- 2. Library -->
@@ -107,6 +117,12 @@
 <section class="screen sub" data-screen="devices" hidden>
   <header class="top"><a class="back" href="#/" aria-label="Back"><svg><use href="#i-back"/></svg></a><h2>Play on</h2></header>
   <div class="scroll devices-body"></div>
+</section>
+
+<!-- 6. Add to playlist -->
+<section class="screen sub" data-screen="addto" hidden>
+  <header class="top"><a class="back" href="#/" aria-label="Back"><svg><use href="#i-back"/></svg></a><h2 class="addto-title">Add to playlist</h2></header>
+  <div class="scroll addto-body"></div>
 </section>
 
 <div id="toast" hidden></div>

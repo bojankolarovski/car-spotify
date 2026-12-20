@@ -25,6 +25,8 @@ export function mapPlayback(json, now) {
     deviceName: json.device?.name || null,
     contextUri: json.context?.uri || null,
     contextType: json.context?.type || null,
+    shuffle: !!json.shuffle_state,
+    repeat: json.repeat_state || 'off',
   };
 }
 
@@ -80,3 +82,14 @@ export function mapSearch(json) {
     artists: items('artists').map(a => ({ uri: a.uri, title: a.name, subtitle: 'Artist', image: pickImage(a.images) })),
   };
 }
+
+// Repeat button: off -> repeat all (context) -> repeat one (track) -> off.
+export function nextRepeat(mode) {
+  return mode === 'context' ? 'track' : mode === 'track' ? 'off' : 'context';
+}
+
+// Playlists a song can be added to: the user's own and collaborative ones.
+export function editablePlaylists(items, userId) {
+  return (items || []).filter(p => p && (p.collaborative || p.owner?.id === userId));
+}
+

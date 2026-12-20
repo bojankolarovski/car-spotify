@@ -20,7 +20,7 @@ const SONGS = [
 }));
 
 const PLAYLISTS = ['Road Trip', 'Morning Commute', 'Chill Drive', 'Gym', 'Throwbacks', 'Late Night'].map((name, i) => ({
-  uri: `spotify:playlist:pl${i}`, id: `pl${i}`, name, images: img(i + 1), owner: { display_name: 'me' },
+  uri: `spotify:playlist:pl${i}`, id: `pl${i}`, name, images: img(i + 1), owner: i === 4 ? { id: 'someone', display_name: 'Someone' } : { id: 'demo', display_name: 'me' },
 }));
 
 const DEVICES = [
@@ -31,7 +31,7 @@ const DEVICES = [
 ];
 
 export function createDemoApi() {
-  const s = { i: 0, playing: true, progress: 98000, at: Date.now(), ctx: 'spotify:playlist:pl0', liked: new Set(['spotify:track:demo1']), device: 'iphone', nothing: false };
+  const s = { i: 0, playing: true, progress: 98000, at: Date.now(), ctx: 'spotify:playlist:pl0', liked: new Set(['spotify:track:demo1']), device: 'iphone', nothing: false, shuffle: false, repeat: 'off' };
   const wait = (v, ms = 120) => new Promise(r => setTimeout(() => r(v), ms));
   const pos = () => Math.min(s.progress + (s.playing ? Date.now() - s.at : 0), SONGS[s.i].duration_ms);
   const setPos = p => { s.progress = p; s.at = Date.now(); };
@@ -40,7 +40,7 @@ export function createDemoApi() {
 
   return {
     getPlayback: () => wait(s.nothing ? null : {
-      is_playing: s.playing, progress_ms: pos(), currently_playing_type: 'track',
+      is_playing: s.playing, progress_ms: pos(), currently_playing_type: 'track', shuffle_state: s.shuffle, repeat_state: s.repeat,
       device: DEVICES.find(d => d.id === s.device), context: { uri: s.ctx, type: s.ctx.split(':')[1] }, item: SONGS[s.i],
     }),
     play: async ({ contextUri, uris, offsetPosition } = {}) => {
@@ -54,6 +54,9 @@ export function createDemoApi() {
     seek: async ms => { setPos(ms); return wait(null); },
     getQueue: () => wait({ currently_playing: SONGS[s.i], queue: [1, 2, 3, 4, 5, 6].map(k => SONGS[(s.i + k) % SONGS.length]) }),
     getDevices: () => wait({ devices: DEVICES.map(d => ({ ...d, is_active: d.id === s.device })) }),
+    setShuffle: async on => { s.shuffle = on; return wait(null); },
+    setRepeat: async mode => { s.repeat = mode; return wait(null); },
+    addToPlaylist: () => wait({ snapshot_id: 'demo' }, 300),
     transfer: async id => { s.device = id; s.playing = true; return wait(null); },
     isSaved: uri => wait(s.liked.has(uri)),
     save: async uri => { s.liked.add(uri); return wait(null); },

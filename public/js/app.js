@@ -37,6 +37,8 @@ export const ctx = {
   command,
   togglePlay,
   seek,
+  optimistic,
+  relogin: message => showLogin(loginEl, auth, { message }),
 };
 
 // Errors from something the user tapped: always visible.
@@ -70,6 +72,15 @@ function togglePlay() {
   command(() => (was ? api.pause() : api.play()), {
     onError: () => { playback = { ...playback, isPlaying: was }; render(); },
   });
+}
+
+// Show a change right away (shuffle, repeat), undo it if Spotify refuses.
+function optimistic(patch, fn) {
+  if (!playback) return;
+  const before = Object.fromEntries(Object.keys(patch).map(k => [k, playback[k]]));
+  playback = { ...playback, ...patch };
+  render();
+  command(fn, { onError: () => { playback = { ...playback, ...before }; render(); } });
 }
 
 function seek(ms) {
@@ -183,7 +194,7 @@ async function start(apiImpl) {
   api = apiImpl;
   loginEl.hidden = true;
   registerScreen('now', nowPlaying);
-  for (const [name, path] of [['library', './ui/library.js'], ['search', './ui/search.js'], ['queue', './ui/queue.js'], ['devices', './ui/devices.js']]) {
+  for (const [name, path] of [['library', './ui/library.js'], ['search', './ui/search.js'], ['queue', './ui/queue.js'], ['devices', './ui/devices.js'], ['addto', './ui/addto.js']]) {
     try { registerScreen(name, await import(path)); } catch { /* screen not built yet */ }
   }
   addEventListener('hashchange', route_);

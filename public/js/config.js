@@ -9,6 +9,8 @@ export const SCOPES = [
   'user-library-modify',
   'playlist-read-private',
   'playlist-read-collaborative',
+  'playlist-modify-public',
+  'playlist-modify-private',
 ].join(' ');
 
 export const REDIRECT_URI = location.origin + '/';

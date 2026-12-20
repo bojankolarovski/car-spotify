@@ -1,4 +1,4 @@
-import { progressAt, formatTime, contextLabelSource, upNext } from '../state.js';
+import { progressAt, formatTime, contextLabelSource, upNext, nextRepeat } from '../state.js';
 
 // Now Playing screen. app.js calls render() after every poll and command.
 export function mount(root, ctx) {
@@ -9,6 +9,7 @@ export function mount(root, ctx) {
     progress: $('.progress'), fill: $('.bar i'), thumb: $('.bar b'), elapsed: $('.t-elapsed'), total: $('.t-total'),
     offline: $('.offline'), playUse: $('.ctl.play use'), upnextText: $('.upnext-text'),
     deviceLabel: document.querySelector('.nav-device'),
+    shuffle: $('.strip .shuffle'), repeat: $('.strip .repeat'), repeatUse: $('.strip .repeat use'),
   };
 
   const liked = new Map();        // track uri -> boolean
@@ -35,6 +36,44 @@ export function mount(root, ctx) {
       ctx.handleError(err, was ? "Couldn't remove from Liked Songs" : "Couldn't add to Liked Songs");
     }
   });
+
+  // ----- side strip (landscape): shuffle, repeat, add to playlist -----
+  el.shuffle.addEventListener('click', () => {
+    const pb = ctx.getPlayback();
+    if (!pb) return;
+    const on = !pb.shuffle;
+    ctx.optimistic({ shuffle: on }, () => ctx.api.setShuffle(on));
+  });
+  el.repeat.addEventListener('click', () => {
+    const pb = ctx.getPlayback();
+    if (!pb) return;
+    const mode = nextRepeat(pb.repeat);
+    ctx.optimistic({ repeat: mode }, () => ctx.api.setRepeat(mode));
+  });
+  root.querySelector('.strip .addto').addEventListener('click', () => {
+    const pb = ctx.getPlayback();
+    if (pb?.kind !== 'track' || !pb.uri) return ctx.toast('Play a song first');
+    ctx.go('#/addto');
+  });
+
+  // Keep the strip on the side away from the Dynamic Island.
+  function placeStrip() {
+    const a = screen.orientation?.angle ?? window.orientation;
+    root.classList.toggle('island-right', a === 270 || a === -90);
+  }
+  placeStrip();
+  screen.orientation?.addEventListener?.('change', placeStrip);
+  addEventListener('orientationchange', placeStrip);
+  addEventListener('resize', placeStrip);
+
+  function renderStrip(pb) {
+    const shuffle = !!pb?.shuffle, repeat = pb?.repeat || 'off';
+    el.shuffle.classList.toggle('on', shuffle);
+    el.shuffle.setAttribute('aria-pressed', String(shuffle));
+    el.repeat.classList.toggle('on', repeat !== 'off');
+    el.repeatUse.setAttribute('href', repeat === 'track' ? '#i-repeat-one' : '#i-repeat');
+    el.repeat.setAttribute('aria-label', `Repeat: ${repeat === 'track' ? 'this song' : repeat === 'context' ? 'all' : 'off'}`);
+  }
 
   // ----- seek -----
   const fracFromEvent = e => {
@@ -111,7 +150,13 @@ export function mount(root, ctx) {
   function refreshUpNext() {
     ctx.api.getQueue().then(q => {
       const items = upNext(q, 2);
-      el.upnextText.textContent = items.length ? items.map(i => i.artist ? `${i.title} · ${i.artist}` : i.title).join('  ·  ') : 'Nothing queued';
+      if (!items.length) { el.upnextText.textContent = 'Nothing queued'; return; }
+      el.upnextText.replaceChildren(...items.map(i => {
+        const ln = document.createElement('span');
+        ln.className = 'ln';
+        ln.textContent = i.artist ? `${i.title} · ${i.artist}` : i.title;
+        return ln;
+      }));
     }).catch(() => { el.upnextText.textContent = '—'; });
   }
 
@@ -123,6 +168,7 @@ export function mount(root, ctx) {
     el.empty.hidden = !!pb;
     el.deviceLabel.textContent = pb?.deviceName || 'Devices';
     el.playUse.setAttribute('href', pb?.isPlaying ? '#i-pause' : '#i-play');
+    renderStrip(pb);
     if (!pb) {
       lastUri = null; lastCtx = null;
       el.upnextText.textContent = '—';

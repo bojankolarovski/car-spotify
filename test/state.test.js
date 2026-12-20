@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapPlayback, progressAt, formatTime, contextLabelSource, upNext, mapSearch } from '../public/js/state.js';
+import { mapPlayback, progressAt, formatTime, contextLabelSource, upNext, mapSearch, nextRepeat, editablePlaylists } from '../public/js/state.js';
 
 const trackJson = {
   is_playing: true,
@@ -23,7 +23,7 @@ test('maps a track', () => {
   assert.deepEqual(pb, {
     kind: 'track', uri: 'spotify:track:T1', title: 'Midnight Highway', artist: 'A, B', albumName: 'Night Album',
     isPlaying: true, progressMs: 1000, durationMs: 232000, fetchedAt: 5000,
-    deviceId: 'D1', deviceName: 'iPhone', contextUri: 'spotify:playlist:P1', contextType: 'playlist',
+    deviceId: 'D1', deviceName: 'iPhone', contextUri: 'spotify:playlist:P1', contextType: 'playlist', shuffle: false, repeat: 'off',
   });
 });
 
@@ -102,3 +102,30 @@ test('mapSearch skips null playlist items and picks image', () => {
   assert.equal(r.artists[0].subtitle, 'Artist');
   assert.deepEqual(mapSearch({}), { songs: [], albums: [], playlists: [], artists: [] });
 });
+
+test('mapPlayback reads shuffle and repeat, defaulting to off', () => {
+  const pb = mapPlayback({ is_playing: true, shuffle_state: true, repeat_state: 'track', item: { type: 'track', name: 'x' } }, 0);
+  assert.equal(pb.shuffle, true);
+  assert.equal(pb.repeat, 'track');
+  const bare = mapPlayback({ item: { type: 'track', name: 'x' } }, 0);
+  assert.equal(bare.shuffle, false);
+  assert.equal(bare.repeat, 'off');
+});
+
+test('nextRepeat cycles off -> context -> track -> off', () => {
+  assert.equal(nextRepeat('off'), 'context');
+  assert.equal(nextRepeat('context'), 'track');
+  assert.equal(nextRepeat('track'), 'off');
+  assert.equal(nextRepeat(undefined), 'context');
+});
+
+test('editablePlaylists keeps own and collaborative playlists, drops others and nulls', () => {
+  const items = [
+    { id: 'a', name: 'Mine', owner: { id: 'me' } },
+    { id: 'b', name: 'Theirs', owner: { id: 'other' } },
+    { id: 'c', name: 'Shared', owner: { id: 'other' }, collaborative: true },
+    null,
+  ];
+  assert.deepEqual(editablePlaylists(items, 'me').map(p => p.id), ['a', 'c']);
+});
+

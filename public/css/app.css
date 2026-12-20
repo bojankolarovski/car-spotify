@@ -76,6 +76,8 @@ svg { fill:currentColor; }
 .upnext small { display:block; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
 .upnext span { display:block; font-size:19px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .upnext em { font-style:normal; font-size:28px; color:var(--muted); }
+.upnext-text .ln { display:inline; }
+.upnext-text .ln + .ln::before { content:"  ·  "; white-space:pre; }
 
 .nav { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:12px; }
 .nav a { height:74px; border-radius:18px; background:var(--surface2); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:16px; font-weight:600; min-width:0; }
@@ -89,12 +91,14 @@ svg { fill:currentColor; }
   /* two equal cards; the 14px gap sits on the screen's center line */
   .screen.now { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr auto; column-gap:14px; row-gap:14px; padding-top:calc(var(--sat) + 10px); }
   .np-info, .np-player { background:var(--card); border-radius:24px; min-width:0; box-shadow:inset 0 -2px 0 var(--glow); }
-  .np-info { padding:14px 16px 28px 20px; }
+  /* Up next panel sits inside the bottom of the title card (same grid cell, aligned to the end) */
+  .np-info { grid-column:1; grid-row:1; padding:14px 16px 102px 20px; }
+  .np-player { grid-column:2; grid-row:1; }
   .np-song { position:relative; }
-  .np-title { font-size:40px; -webkit-line-clamp:3; }
+  .np-title { font-size:34px; -webkit-line-clamp:2; }
   .np-artist { font-size:24px; margin-top:4px; }
   .np-ctx { margin-top:10px; padding-right:72px; }
-  .np-titlerow .heart { position:absolute; right:0; bottom:-22px; width:60px; height:60px; margin:0; }
+  .np-titlerow .heart { position:absolute; right:0; bottom:-8px; width:60px; height:60px; margin:0; }
   .heart svg { width:32px; height:32px; }
   .np-empty .np-title { font-size:36px; }
   .np-empty-actions { flex-direction:row; }
@@ -104,14 +108,18 @@ svg { fill:currentColor; }
   .np-player .controls { margin:0; }
   .np-player .ctl { width:88px; height:88px; }
   .np-player .ctl.play { width:116px; height:116px; }
-  .upnext { display:none; }
-  /* bottom buttons sit in the three clear spots between the two pieces of the phone stand:
-     Library | stand | Devices  Up next | stand | Search, mirrored around the center line */
-  .nav { grid-column:1 / 3; grid-template-columns:1fr 116px 1fr 14px 1fr 116px 1fr; gap:0; margin-top:0; }
+  .upnext { grid-column:1; grid-row:1; align-self:end; margin:0 12px 12px; min-height:0; padding:8px 16px; background:var(--surface2); }
+  .upnext small { font-size:12px; color:var(--accent); font-weight:800; margin-bottom:2px; }
+  .upnext span { font-size:16px; line-height:1.3; }
+  .upnext-text .ln { display:block; overflow:hidden; text-overflow:ellipsis; }
+  .upnext-text .ln + .ln::before { content:none; }
+  /* bottom buttons sit in the clear spots around the two pieces of the phone stand:
+     Library | stand | Devices (wide, centered) | stand | Search */
+  .nav { grid-column:1 / 3; grid-row:2; grid-template-columns:1fr 116px 1fr 14px 1fr 116px 1fr; gap:0; margin-top:0; }
   .nav a { grid-row:1; height:60px; background:var(--card); flex-direction:column; gap:2px; font-size:14px; }
   .nav a[href="#/library"] { grid-column:1; }
-  .nav a[href="#/devices"] { grid-column:3; }
-  .nav .nav-queue { display:flex; grid-column:5; }
+  .nav a[href="#/devices"] { grid-column:3 / 6; }
+  .nav .nav-queue { display:none; }
   .nav a[href="#/search"] { grid-column:7; }
 }
 
@@ -154,3 +162,21 @@ svg { fill:currentColor; }
 /* ---------- toast ---------- */
 #toast { position:fixed; left:50%; bottom:calc(var(--sab) + 110px); transform:translateX(-50%); z-index:60; max-width:calc(100% - 40px);
   background:var(--text); color:var(--bg); font-size:22px; font-weight:700; padding:16px 22px; border-radius:18px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+
+/* side strip (landscape only): shuffle, repeat, add to playlist.
+   Sits in the safe-area margin on the side away from the Dynamic Island. */
+.strip { display:none; }
+@media (orientation: landscape) {
+  .screen.now { padding-left:max(calc(var(--sal) + 4px), 64px); padding-right:max(calc(var(--sar) + 4px), 64px); }
+  .strip { display:flex; position:fixed; top:0; bottom:0; width:52px; z-index:5;
+    right:calc((max(calc(var(--sar) + 4px), 64px) - 52px) / 2);
+    flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  .screen.now.island-right .strip { right:auto; left:calc((max(calc(var(--sal) + 4px), 64px) - 52px) / 2); }
+  .strip .sep { width:24px; height:2px; border-radius:1px; background:var(--line); }
+  .strip-btn { width:48px; height:48px; border-radius:14px; background:var(--card); display:grid; place-items:center; position:relative; }
+  .strip-btn svg { width:24px; height:24px; }
+  .strip-btn.on { color:var(--accent); box-shadow:0 0 12px var(--glow); }
+  .strip-btn.on::after { content:""; position:absolute; bottom:5px; width:4px; height:4px; border-radius:2px; background:var(--accent); }
+  .strip-btn:active { transform:scale(.92); }
+}
+.addto-body.busy { opacity:.5; pointer-events:none; }

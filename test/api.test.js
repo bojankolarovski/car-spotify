@@ -173,3 +173,33 @@ test('QUOTA_EXCEEDED RateLimitError carries a long back-off', async () => {
   const api = createApi({ auth: fakeAuth(), fetchFn, sleep: noSleep() });
   await assert.rejects(api.getMe(), e => e instanceof RateLimitError && e.retryAfterMs >= 60_000 && e.quota === true);
 });
+
+test('setShuffle() sends state=true', async () => {
+  const fetchFn = script([{ status: 204 }]);
+  const api = createApi({ auth: fakeAuth(), fetchFn, sleep: noSleep() });
+  await api.setShuffle(true);
+  const c = fetchFn.calls[0];
+  assert.equal(c.opts.method, 'PUT');
+  assert.equal(c.url.pathname, '/v1/me/player/shuffle');
+  assert.equal(c.url.searchParams.get('state'), 'true');
+});
+
+test('setRepeat() sends the mode', async () => {
+  const fetchFn = script([{ status: 204 }]);
+  const api = createApi({ auth: fakeAuth(), fetchFn, sleep: noSleep() });
+  await api.setRepeat('track');
+  const c = fetchFn.calls[0];
+  assert.equal(c.opts.method, 'PUT');
+  assert.equal(c.url.pathname, '/v1/me/player/repeat');
+  assert.equal(c.url.searchParams.get('state'), 'track');
+});
+
+test('addToPlaylist() POSTs the uri to /v1/playlists/{id}/items', async () => {
+  const fetchFn = script([{ status: 201, json: { snapshot_id: 's' } }]);
+  const api = createApi({ auth: fakeAuth(), fetchFn, sleep: noSleep() });
+  await api.addToPlaylist('pl1', 'spotify:track:abc');
+  const c = fetchFn.calls[0];
+  assert.equal(c.opts.method, 'POST');
+  assert.equal(c.url.pathname, '/v1/playlists/pl1/items');
+  assert.deepEqual(JSON.parse(c.opts.body), { uris: ['spotify:track:abc'] });
+});

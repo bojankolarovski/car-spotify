@@ -73,6 +73,8 @@ export function createApi({ auth, fetchFn, sleep = ms => new Promise(r => setTim
     seek: ms => request('PUT', '/v1/me/player/seek', { query: { position_ms: Math.round(ms) } }),
     getQueue: () => get('/v1/me/player/queue'),
     getDevices: () => get('/v1/me/player/devices'),
+    setShuffle: on => request('PUT', '/v1/me/player/shuffle', { query: { state: on ? 'true' : 'false' } }),
+    setRepeat: mode => request('PUT', '/v1/me/player/repeat', { query: { state: mode } }),
     transfer: deviceId => request('PUT', '/v1/me/player', { body: { device_ids: [deviceId], play: true } }),
     // library
     isSaved: async uri => ((await get('/v1/me/library/contains', { uris: uri })) || [])[0] === true,
@@ -82,6 +84,7 @@ export function createApi({ auth, fetchFn, sleep = ms => new Promise(r => setTim
     getLikedTracks: (limit = 50) => get('/v1/me/tracks', { limit }),
     getPlaylists: (offset = 0) => get('/v1/me/playlists', { limit: 50, offset }),
     getAlbums: (offset = 0) => get('/v1/me/albums', { limit: 50, offset }),
+    addToPlaylist: (id, uri) => request('POST', `/v1/playlists/${encodeURIComponent(id)}/items`, { body: { uris: [uri] } }),
     getPlaylistName: async id => (await get(`/v1/playlists/${encodeURIComponent(id)}`, { fields: 'name' }))?.name ?? null,
     getArtistName: async id => (await get(`/v1/artists/${encodeURIComponent(id)}`))?.name ?? null,
     // search
